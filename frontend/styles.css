@@ -498,6 +498,14 @@ label {
   color: var(--warn);
 }
 
+.delete-btn {
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
 .risk-chip {
   display: inline-flex;
   align-items: center;

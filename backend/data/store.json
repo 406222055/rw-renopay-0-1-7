@@ -44,15 +44,15 @@
       "owner": "拆改班组",
       "planStart": "2026-06-03",
       "planEnd": "2026-06-08",
-      "amount": 16800,
-      "status": "paid",
+      "amount": 50000,
+      "status": "accepted",
       "progress": 100,
       "note": "墙体拆除完成，现场已清运",
       "evidence": [
         "现场照片 8 张",
         "物业施工许可"
       ],
-      "updatedAt": "2026-06-17T02:34:29.310Z"
+      "updatedAt": "2026-06-17T02:52:05.734Z"
     },
     {
       "id": "s-1001-2",
@@ -148,18 +148,6 @@
   ],
   "payments": [
     {
-      "id": "pay-mqhgjpku-9aj07",
-      "projectId": "p-1001",
-      "stageId": "s-1001-1",
-      "type": "超支测试款",
-      "amount": 20000,
-      "payer": "林女士",
-      "paidAt": "2026-06-17",
-      "method": "银行转账",
-      "note": "",
-      "createdAt": "2026-06-17T02:34:29.310Z"
-    },
-    {
       "id": "pay-1001",
       "projectId": "p-1001",
       "stageId": "s-1001-1",
@@ -170,32 +158,26 @@
       "method": "银行转账",
       "note": "合同签订后支付 25%",
       "createdAt": "2026-06-03T11:00:00.000Z"
-    },
-    {
-      "id": "pay-1002",
-      "projectId": "p-1002",
-      "stageId": "s-1002-1",
-      "type": "阶段款",
-      "amount": 53200,
-      "payer": "陈先生",
-      "paidAt": "2026-06-06",
-      "method": "微信支付",
-      "note": "墙面阶段验收后支付",
-      "createdAt": "2026-06-06T13:10:00.000Z"
     }
   ],
   "activities": [
     {
-      "id": "act-mqhgjpku-d8kl3",
-      "projectId": "p-1001",
-      "text": "登记付款 20000 元：拆改与垃圾清运",
-      "createdAt": "2026-06-17T02:34:29.310Z"
+      "id": "act-mqhh8853-v3a6t",
+      "projectId": "p-1002",
+      "text": "删除付款 53200 元：墙面修补与乳胶漆",
+      "createdAt": "2026-06-17T02:53:33.111Z"
     },
     {
-      "id": "act-mqhgjpku-hcjed",
+      "id": "act-mqhh6cpy-auhba",
       "projectId": "p-1001",
-      "text": "付款超支预警：拆改与垃圾清运 已付 62000 元，超节点金额 16800 元",
-      "createdAt": "2026-06-17T02:34:29.310Z"
+      "text": "更新节点：拆改与垃圾清运",
+      "createdAt": "2026-06-17T02:52:05.734Z"
+    },
+    {
+      "id": "act-mqhh6cpe-7z5rw",
+      "projectId": "p-1001",
+      "text": "更新节点：拆改与垃圾清运",
+      "createdAt": "2026-06-17T02:52:05.714Z"
     },
     {
       "id": "a-1001",

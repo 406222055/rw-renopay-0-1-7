@@ -649,6 +649,27 @@ async function handleApi(req, res, url) {
     return;
   }
 
+  if (method === 'DELETE' && parts[0] === 'api' && parts[1] === 'payments' && parts[2]) {
+    const payment = store.payments.find(item => item.id === parts[2]);
+    if (!payment) return notFound(res);
+    const stage = store.stages.find(item => item.id === payment.stageId);
+    const project = store.projects.find(item => item.id === payment.projectId);
+    store.payments = store.payments.filter(item => item.id !== payment.id);
+    if (stage) {
+      const paidForStage = store.payments
+        .filter(item => item.stageId === stage.id)
+        .reduce((sum, item) => sum + money(item.amount), 0);
+      if (stage.status === 'paid' && paidForStage < money(stage.amount)) {
+        stage.status = 'accepted';
+        stage.updatedAt = new Date().toISOString();
+      }
+    }
+    addActivity(store, payment.projectId, `删除付款 ${money(payment.amount)} 元${stage ? `：${stage.title}` : ''}`);
+    writeStore(store);
+    send(res, 200, projectDto(store, project));
+    return;
+  }
+
   if (method === 'GET' && url.pathname === '/api/activities') {
     const activities = store.activities.map(item => ({
       ...item,

@@ -298,7 +298,7 @@ function renderStages(project) {
         <div class="stage-grid">
           <div><span>责任方</span><strong>${escapeHtml(stage.owner)}</strong></div>
           <div><span>计划周期</span><strong>${dateText(stage.planStart)} 至 ${dateText(stage.planEnd)}</strong></div>
-          <div><span>节点金额</span><strong>${yuan(stage.amount)} 元</strong></div>
+          <div><span>节点金额</span><input class="small-input" type="number" min="1" value="${stage.amount}" data-amount="${stage.id}" title="节点金额" /></div>
           <div><span>已付款</span><strong>${yuan(paidAmount)} 元</strong></div>
         </div>
         <div class="stage-actions">
@@ -348,6 +348,7 @@ function renderRecords(project) {
           <div class="record-meta">
             <span>${escapeHtml(item.payer)} · ${escapeHtml(item.method)}</span>
             <span>${dateText(item.paidAt)}</span>
+            <button class="ghost-btn delete-btn" data-delete-payment="${item.id}" title="删除付款记录">删除</button>
           </div>
         </article>
       `;
@@ -456,6 +457,27 @@ els.stageList.addEventListener('change', event => {
   if (!input) return;
   patchStage(input.dataset.progress, { progress: input.value })
     .then(() => showToast('进度已更新'))
+    .catch(error => showToast(error.message));
+});
+
+els.stageList.addEventListener('change', event => {
+  const input = event.target.closest('[data-amount]');
+  if (!input) return;
+  patchStage(input.dataset.amount, { amount: input.value })
+    .then(() => showToast('节点金额已更新'))
+    .catch(error => showToast(error.message));
+});
+
+els.paymentRecords.addEventListener('click', event => {
+  const button = event.target.closest('[data-delete-payment]');
+  if (!button) return;
+  if (!confirm('确认删除此付款记录？')) return;
+  api(`/api/payments/${button.dataset.deletePayment}`, { method: 'DELETE' })
+    .then(data => {
+      state.currentProject = data;
+      return loadAll(true);
+    })
+    .then(() => showToast('付款记录已删除'))
     .catch(error => showToast(error.message));
 });
 
