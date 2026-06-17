@@ -620,9 +620,7 @@ async function handleApi(req, res, url) {
     const paidForStage = store.payments
       .filter(item => item.stageId === stage.id)
       .reduce((sum, item) => sum + money(item.amount), 0);
-    if (paidForStage + money(payload.amount) > money(stage.amount)) {
-      return send(res, 409, { error: '付款金额超过该节点可付金额' });
-    }
+    const willOverpay = paidForStage + money(payload.amount) > money(stage.amount);
     const payment = {
       id: createId('pay'),
       projectId: project.id,
@@ -641,6 +639,9 @@ async function handleApi(req, res, url) {
       stage.status = 'paid';
       stage.progress = 100;
       stage.updatedAt = new Date().toISOString();
+    }
+    if (willOverpay) {
+      addActivity(store, project.id, `付款超支预警：${stage.title} 已付 ${totalPaidForStage} 元，超节点金额 ${money(stage.amount)} 元`);
     }
     addActivity(store, project.id, `登记付款 ${payment.amount} 元：${stage.title}`);
     writeStore(store);
