@@ -5,12 +5,14 @@ const state = {
   filters: {
     status: 'all',
     keyword: ''
-  }
+  },
+  viewMode: 'list'
 };
 
 const els = {
   statsGrid: document.querySelector('#statsGrid'),
   projectList: document.querySelector('#projectList'),
+  kanbanView: document.querySelector('#kanbanView'),
   detailView: document.querySelector('#detailView'),
   emptyState: document.querySelector('#emptyState'),
   detailCode: document.querySelector('#detailCode'),
@@ -28,7 +30,9 @@ const els = {
   projectForm: document.querySelector('#projectForm'),
   stageForm: document.querySelector('#stageForm'),
   inspectionForm: document.querySelector('#inspectionForm'),
-  paymentForm: document.querySelector('#paymentForm')
+  paymentForm: document.querySelector('#paymentForm'),
+  viewListBtn: document.querySelector('#viewListBtn'),
+  viewKanbanBtn: document.querySelector('#viewKanbanBtn')
 };
 
 const stageStatus = {
@@ -43,6 +47,21 @@ const inspectionResult = {
   passed: '通过',
   rework: '退回整改'
 };
+
+function renderRiskChips(risks) {
+  if (!risks || !risks.length) return '';
+  return `<div class="risk-chips">${risks.map(risk =>
+    `<span class="risk-chip ${risk.color}" title="${escapeHtml(risk.desc || '')}">${escapeHtml(risk.label)}${risk.count ? ` ${risk.count}次` : ''}</span>`
+  ).join('')}</div>`;
+}
+
+function hasDangerRisk(risks) {
+  return risks && risks.some(r => r.color === 'danger');
+}
+
+function hasWarnRisk(risks) {
+  return risks && risks.some(r => r.color === 'warn') && !hasDangerRisk(risks);
+}
 
 function yuan(value) {
   return Number(value || 0).toLocaleString('zh-CN');
@@ -124,8 +143,10 @@ function renderDashboard() {
   const stats = [
     ['项目总数', d.totalProjects],
     ['施工中', d.runningProjects],
-    ['待验收节点', d.pendingInspection],
-    ['整改次数', d.reworkCount],
+    ['风险项目', `<span class="danger">${d.riskProjectCount || 0}</span>`],
+    ['进度逾期', `<span class="danger">${d.overdueStageCount || 0}</span>`],
+    ['整改超标', `<span class="danger">${d.reworkStageCount || 0}</span>`],
+    ['付款超支', `<span class="danger">${d.overpayStageCount || 0}</span>`],
     ['已收款', `${yuan(d.totalPaid)} 元`],
     ['未收款', `${yuan(d.outstandingAmount)} 元`]
   ];
@@ -138,17 +159,27 @@ function renderDashboard() {
 }
 
 function renderProjects() {
+  if (state.viewMode === 'kanban') {
+    renderKanban();
+    return;
+  }
+  els.kanbanView.classList.add('hidden');
+  els.projectList.classList.remove('hidden');
+
   if (!state.projects.length) {
     els.projectList.innerHTML = '<div class="empty"><p>暂无项目</p></div>';
     return;
   }
-  els.projectList.innerHTML = state.projects.map(project => `
-    <button class="project-item ${state.currentProject?.id === project.id ? 'active' : ''}" data-project-id="${project.id}">
+  els.projectList.innerHTML = state.projects.map(project => {
+    const riskClass = hasDangerRisk(project.risks) ? 'has-risk' : (hasWarnRisk(project.risks) ? 'has-risk-warn' : '');
+    return `
+    <button class="project-item ${riskClass} ${state.currentProject?.id === project.id ? 'active' : ''}" data-project-id="${project.id}">
       <div class="project-title-row">
         <h3>${escapeHtml(project.name)}</h3>
         <span class="chip">${escapeHtml(project.statusText)}</span>
       </div>
       <p>${escapeHtml(project.owner)} · ${escapeHtml(project.address)}</p>
+      ${renderRiskChips(project.risks)}
       <div class="progress" title="进度 ${project.progress}%">
         <i style="--value:${project.progress}%"></i>
       </div>
@@ -157,7 +188,56 @@ function renderProjects() {
         <span>已收 ${yuan(project.paidAmount)} 元</span>
       </div>
     </button>
-  `).join('');
+  `;
+  }).join('');
+}
+
+function renderKanban() {
+  els.projectList.classList.add('hidden');
+  els.kanbanView.classList.remove('hidden');
+
+  const columns = [
+    { key: 'planned', label: '待开工' },
+    { key: 'doing', label: '施工中' },
+    { key: 'inspection', label: '待验收' },
+    { key: 'accepted', label: '已验收' },
+    { key: 'paid', label: '已结清' }
+  ];
+
+  els.kanbanView.innerHTML = columns.map(col => {
+    const columnStages = [];
+    state.projects.forEach(project => {
+      project.stages.forEach(stage => {
+        if (stage.status === col.key) {
+          columnStages.push({ ...stage, projectName: project.name, projectId: project.id });
+        }
+      });
+    });
+
+    return `
+      <div class="kanban-column">
+        <div class="kanban-column-head">
+          <h4>${col.label}</h4>
+          <span class="count">${columnStages.length}</span>
+        </div>
+        <div class="kanban-cards">
+          ${columnStages.map(stage => {
+            const riskClass = hasDangerRisk(stage.risks) ? 'has-risk' : (hasWarnRisk(stage.risks) ? 'has-risk-warn' : '');
+            return `
+              <button class="kanban-card ${riskClass}" data-project-id="${stage.projectId}">
+                <h5>${escapeHtml(stage.title)}</h5>
+                <p>${escapeHtml(stage.projectName)}</p>
+                ${renderRiskChips(stage.risks)}
+                <div class="progress" title="进度 ${stage.progress}%">
+                  <i style="--value:${stage.progress}%"></i>
+                </div>
+              </button>
+            `;
+          }).join('') || '<p style="color: var(--muted); font-size: 12px; text-align: center;">暂无</p>'}
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function renderDetail() {
@@ -201,12 +281,14 @@ function renderStages(project) {
     const paidAmount = project.payments
       .filter(payment => payment.stageId === stage.id)
       .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const riskClass = hasDangerRisk(stage.risks) ? 'has-risk' : (hasWarnRisk(stage.risks) ? 'has-risk-warn' : '');
     return `
-      <article class="stage-card">
+      <article class="stage-card ${riskClass}">
         <div class="stage-title-row">
           <div>
             <h3>${stage.sequence}. ${escapeHtml(stage.title)}</h3>
             <p>${escapeHtml(stage.note || '暂无备注')}</p>
+            ${renderRiskChips(stage.risks)}
           </div>
           <span class="chip">${stageStatus[stage.status] || stage.status}</span>
         </div>
@@ -337,6 +419,26 @@ els.projectList.addEventListener('click', event => {
   const item = event.target.closest('[data-project-id]');
   if (!item) return;
   selectProject(item.dataset.projectId).catch(error => showToast(error.message));
+});
+
+els.kanbanView.addEventListener('click', event => {
+  const item = event.target.closest('[data-project-id]');
+  if (!item) return;
+  selectProject(item.dataset.projectId).catch(error => showToast(error.message));
+});
+
+els.viewListBtn.addEventListener('click', () => {
+  state.viewMode = 'list';
+  els.viewListBtn.classList.add('active');
+  els.viewKanbanBtn.classList.remove('active');
+  renderProjects();
+});
+
+els.viewKanbanBtn.addEventListener('click', () => {
+  state.viewMode = 'kanban';
+  els.viewKanbanBtn.classList.add('active');
+  els.viewListBtn.classList.remove('active');
+  renderProjects();
 });
 
 els.stageList.addEventListener('click', event => {

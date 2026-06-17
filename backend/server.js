@@ -28,6 +28,13 @@ const PROJECT_STATUS = {
   suspended: '已暂停'
 };
 
+const RISK_TYPES = {
+  overdue: { key: 'overdue', label: '进度逾期', color: 'warn', desc: '计划完工日期已过但进度未满' },
+  rework: { key: 'rework', label: '整改超标', color: 'danger', desc: '整改次数超过阈值' },
+  overpay: { key: 'overpay', label: '付款超支', color: 'danger', desc: '实际付款超过节点金额' }
+};
+const REWORK_THRESHOLD = 2;
+
 const seed = {
   projects: [
     {
@@ -288,6 +295,41 @@ function deriveProjectStatus(project, stages) {
   return 'planned';
 }
 
+function computeStageRisks(stage, inspections, payments) {
+  const risks = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  if (!['accepted', 'paid'].includes(stage.status) && stage.progress < 100 && stage.planEnd) {
+    const planEnd = new Date(stage.planEnd);
+    planEnd.setHours(0, 0, 0, 0);
+    if (planEnd < today) {
+      risks.push({ ...RISK_TYPES.overdue });
+    }
+  }
+
+  const reworkCount = inspections.filter(item => item.stageId === stage.id && item.result === 'rework').length;
+  if (reworkCount >= REWORK_THRESHOLD) {
+    risks.push({ ...RISK_TYPES.rework, count: reworkCount });
+  }
+
+  const stagePayments = payments.filter(item => item.stageId === stage.id);
+  const totalPaid = stagePayments.reduce((sum, item) => sum + money(item.amount), 0);
+  if (totalPaid > money(stage.amount)) {
+    risks.push({ ...RISK_TYPES.overpay, paid: totalPaid, limit: money(stage.amount) });
+  }
+
+  return risks;
+}
+
+function computeProjectRisks(stagesWithRisks) {
+  const riskKeys = new Set();
+  stagesWithRisks.forEach(stage => {
+    stage.risks.forEach(risk => riskKeys.add(risk.key));
+  });
+  return Array.from(riskKeys).map(key => ({ ...RISK_TYPES[key] }));
+}
+
 function projectDto(store, project) {
   const stages = store.stages.filter(stage => stage.projectId === project.id).sort(stageSort);
   const inspections = store.inspections.filter(item => item.projectId === project.id);
@@ -300,6 +342,13 @@ function projectDto(store, project) {
     ? Math.round(stages.reduce((sum, stage) => sum + clampProgress(stage.progress), 0) / stages.length)
     : 0;
   const status = deriveProjectStatus(project, store.stages);
+
+  const stagesWithRisks = stages.map(stage => ({
+    ...stage,
+    risks: computeStageRisks(stage, inspections, payments)
+  }));
+  const projectRisks = computeProjectRisks(stagesWithRisks);
+
   return {
     ...project,
     status,
@@ -311,7 +360,9 @@ function projectDto(store, project) {
     stageCount: stages.length,
     pendingInspectionCount: stages.filter(stage => stage.status === 'inspection').length,
     reworkCount: inspections.filter(item => item.result === 'rework').length,
-    stages,
+    risks: projectRisks,
+    riskCount: projectRisks.length,
+    stages: stagesWithRisks,
     inspections,
     payments
   };
@@ -322,10 +373,23 @@ function dashboard(store) {
   const totalContract = projects.reduce((sum, item) => sum + money(item.contractAmount), 0);
   const totalPaid = projects.reduce((sum, item) => sum + money(item.paidAmount), 0);
   const stageTotal = store.stages.length;
-  const overdueStages = store.stages.filter(stage => {
-    const overdue = stage.planEnd && new Date(stage.planEnd) < new Date('2026-06-16T00:00:00.000Z');
-    return overdue && !['accepted', 'paid'].includes(stage.status);
+
+  let riskProjectCount = 0;
+  let overdueStageCount = 0;
+  let reworkStageCount = 0;
+  let overpayStageCount = 0;
+
+  projects.forEach(project => {
+    if (project.riskCount > 0) riskProjectCount++;
+    project.stages.forEach(stage => {
+      stage.risks.forEach(risk => {
+        if (risk.key === 'overdue') overdueStageCount++;
+        if (risk.key === 'rework') reworkStageCount++;
+        if (risk.key === 'overpay') overpayStageCount++;
+      });
+    });
   });
+
   return {
     totalProjects: projects.length,
     runningProjects: projects.filter(item => ['running', 'inspection'].includes(item.status)).length,
@@ -340,7 +404,10 @@ function dashboard(store) {
     paidStageRate: stageTotal
       ? Math.round((store.stages.filter(stage => stage.status === 'paid').length / stageTotal) * 100)
       : 0,
-    overdueStages: overdueStages.length
+    riskProjectCount,
+    overdueStageCount,
+    reworkStageCount,
+    overpayStageCount
   };
 }
 

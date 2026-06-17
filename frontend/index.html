@@ -43,6 +43,22 @@
             </select>
           </div>
 
+          <div class="pane-head" style="margin-top: 0; padding-bottom: 0; border-bottom: 0;">
+            <div>
+              <p style="margin: 4px 0 0; color: var(--muted); font-size: 12px;">
+                <span class="risk-chip warn">进度逾期</span>
+                <span class="risk-chip danger">整改超标</span>
+                <span class="risk-chip danger">付款超支</span>
+              </p>
+            </div>
+            <div class="view-toggle">
+              <button id="viewListBtn" class="active" data-view="list">列表</button>
+              <button id="viewKanbanBtn" data-view="kanban">看板</button>
+            </div>
+          </div>
+
+          <div id="kanbanView" class="kanban-board hidden"></div>
+
           <form id="projectForm" class="drawer hidden">
             <div class="form-grid">
               <label>项目名称<input name="name" required placeholder="如：星河湾 8-1201 全屋翻新" /></label>
